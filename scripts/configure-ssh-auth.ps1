@@ -19,7 +19,7 @@ param(
 Write-Host "=== Configuring SSH Authentication ===" -ForegroundColor Cyan
 
 # Step 1: Create local user account
-Write-Host "`n[1/4] Creating local user account '$Username'..." -ForegroundColor Yellow
+Write-Host "`n[1/5] Creating local user account '$Username'..." -ForegroundColor Yellow
 try {
     net user $Username $Password /add
     Write-Host "  User '$Username' created successfully." -ForegroundColor Green
@@ -27,22 +27,31 @@ try {
     Write-Host "  User may already exist or creation failed: $_" -ForegroundColor Red
 }
 
-# Step 2: Update sshd_config to enable password authentication
-Write-Host "`n[2/4] Updating sshd_config..." -ForegroundColor Yellow
+# Step 2: Update sshd_config line-by-line for reliable matching
+Write-Host "`n[2/5] Updating sshd_config..." -ForegroundColor Yellow
 $sshdConfigPath = 'C:\ProgramData\ssh\sshd_config'
 
 if (Test-Path $sshdConfigPath) {
-    $config = Get-Content $sshdConfigPath -Raw
-
-    # Enable password authentication
-    $config = $config -replace '#PasswordAuthentication yes', 'PasswordAuthentication yes'
-
-    # Disable the administrators authorized keys override so standard
-    # authorized_keys files work for admin users as well
-    $config = $config -replace 'Match Group administrators', '#Match Group administrators'
-    $config = $config -replace '       AuthorizedKeysFile __PROGRAMDATA__/ssh/administrators_authorized_keys', '#       AuthorizedKeysFile __PROGRAMDATA__/ssh/administrators_authorized_keys'
-
-    Set-Content -Path $sshdConfigPath -Value $config
+    $lines = Get-Content $sshdConfigPath
+    $newLines = @()
+    foreach ($line in $lines) {
+        if ($line -match 'Match Group administrators') {
+            $newLines += '#' + $line
+        }
+        elseif ($line -match 'AuthorizedKeysFile __PROGRAMDATA__') {
+            $newLines += '#' + $line
+        }
+        elseif ($line -match '#PasswordAuthentication yes') {
+            $newLines += 'PasswordAuthentication yes'
+        }
+        elseif ($line -match 'PasswordAuthentication no') {
+            $newLines += 'PasswordAuthentication yes'
+        }
+        else {
+            $newLines += $line
+        }
+    }
+    Set-Content -Path $sshdConfigPath -Value $newLines
     Write-Host "  sshd_config updated successfully." -ForegroundColor Green
 } else {
     Write-Host "  ERROR: sshd_config not found at $sshdConfigPath" -ForegroundColor Red
@@ -51,7 +60,7 @@ if (Test-Path $sshdConfigPath) {
 }
 
 # Step 3: Restart the SSH service
-Write-Host "`n[3/4] Restarting sshd service..." -ForegroundColor Yellow
+Write-Host "`n[3/5] Restarting sshd service..." -ForegroundColor Yellow
 try {
     Restart-Service sshd
     Write-Host "  sshd service restarted successfully." -ForegroundColor Green
@@ -61,13 +70,17 @@ try {
 }
 
 # Step 4: Verify SSH service is running
-Write-Host "`n[4/4] Verifying SSH service status..." -ForegroundColor Yellow
+Write-Host "`n[4/5] Verifying SSH service status..." -ForegroundColor Yellow
 $service = Get-Service sshd
 if ($service.Status -eq 'Running') {
     Write-Host "  sshd is running." -ForegroundColor Green
 } else {
     Write-Host "  WARNING: sshd is not running (Status: $($service.Status))" -ForegroundColor Red
 }
+
+# Step 5: Verify config changes
+Write-Host "`n[5/5] Verifying sshd_config changes..." -ForegroundColor Yellow
+Get-Content $sshdConfigPath | Select-String 'PasswordAuth|Match Group'
 
 Write-Host "`n=== SSH Authentication Configuration Complete ===" -ForegroundColor Cyan
 Write-Host "You can now connect via: ssh $Username@<hostname>" -ForegroundColor White
