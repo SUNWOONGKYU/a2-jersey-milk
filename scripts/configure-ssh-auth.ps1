@@ -12,19 +12,19 @@
 #Requires -RunAsAdministrator
 
 param(
-    [string]$Username = "home",
+    [string]$Username = "VIEW LIFE",
     [string]$Password = "Abc12345"
 )
 
 Write-Host "=== Configuring SSH Authentication ===" -ForegroundColor Cyan
 
-# Step 1: Create local user account
-Write-Host "`n[1/5] Creating local user account '$Username'..." -ForegroundColor Yellow
+# Step 1: Set password for existing user account
+Write-Host "`n[1/5] Setting password for user '$Username'..." -ForegroundColor Yellow
 try {
-    net user $Username $Password /add
-    Write-Host "  User '$Username' created successfully." -ForegroundColor Green
+    net user "$Username" "$Password"
+    Write-Host "  Password set for '$Username' successfully." -ForegroundColor Green
 } catch {
-    Write-Host "  User may already exist or creation failed: $_" -ForegroundColor Red
+    Write-Host "  Failed to set password: $_" -ForegroundColor Red
 }
 
 # Step 2: Update sshd_config line-by-line for reliable matching
